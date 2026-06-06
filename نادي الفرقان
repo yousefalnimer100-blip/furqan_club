@@ -1,0 +1,798 @@
+// ================================
+// نادي المجد - لوحة التحكم الكاملة (Boss Mode)
+// ================================
+
+let currentAdmin = null;
+let currentTab = 'dashboard';
+
+// ================================
+// تسجيل الدخول
+// ================================
+function checkAdminLogin() {
+  const password = document.getElementById('admin-password').value;
+  const admins = ClubData.admins || {};
+  
+  let found = null;
+  for (let id in admins) {
+    if (admins[id].password === password) {
+      found = { ...admins[id], id };
+      break;
+    }
+  }
+  
+  if (found) {
+    currentAdmin = found;
+    localStorage.setItem('majd_currentAdmin', JSON.stringify(currentAdmin));
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('admin-panel').style.display = 'block';
+    loadAllData();
+    renderDashboard();
+    renderTabs();
+    renderAdminInfo();
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+  }
+}
+
+function handleAdminLogout() {
+  currentAdmin = null;
+  localStorage.removeItem('majd_currentAdmin');
+  location.reload();
+}
+
+function renderAdminInfo() {
+  const info = document.getElementById('admin-info');
+  if (info && currentAdmin) {
+    info.textContent = `👔 ${currentAdmin.name}`;
+  }
+}
+
+function checkAuth() {
+  const saved = localStorage.getItem('majd_currentAdmin');
+  if (saved) {
+    currentAdmin = JSON.parse(saved);
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('admin-panel').style.display = 'block';
+    loadAllData();
+    renderDashboard();
+    renderTabs();
+    renderAdminInfo();
+  }
+}
+
+// ================================
+// توليد التبويبات ديناميكياً
+// ================================
+function renderTabs() {
+  const tabsContainer = document.getElementById('dynamic-tabs');
+  const contentContainer = document.getElementById('dynamic-content');
+  
+  // التبويبات الاساسية
+  let tabs = `
+    <button class="admin-tab active" data-tab="dashboard" onclick="switchTab('dashboard')">📊 الرئيسية</button>
+    <button class="admin-tab" data-tab="roles" onclick="switchTab('roles')">🏷️ الرتب</button>
+    <button class="admin-tab" data-tab="admins" onclick="switchTab('admins')">👔 المشرفين</button>
+    <button class="admin-tab" data-tab="students" onclick="switchTab('students')">👥 الطلاب</button>
+    <button class="admin-tab" data-tab="activities" onclick="switchTab('activities')">🎯 النشاطات</button>
+    <button class="admin-tab" data-tab="sections" onclick="switchTab('sections')">📄 الاقسام</button>
+    <button class="admin-tab" data-tab="items" onclick="switchTab('items')">📦 العناصر</button>
+    <button class="admin-tab" data-tab="attendance" onclick="switchTab('attendance')">✅ الحضور</button>
+    <button class="admin-tab" data-tab="details" onclick="switchTab('details')">ℹ️ التفاصيل</button>
+  `;
+  
+  tabsContainer.innerHTML = tabs;
+  contentContainer.innerHTML = '';
+  switchTab('dashboard');
+}
+
+function switchTab(tabName) {
+  currentTab = tabName;
+  
+  // تحديث التبويبات
+  document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
+  const tab = document.querySelector(`.admin-tab[data-tab="${tabName}"]`);
+  if (tab) tab.classList.add('active');
+  
+  // عرض المحتوى المناسب
+  switch(tabName) {
+    case 'dashboard': renderDashboard(); break;
+    case 'roles': renderRoles(); break;
+    case 'admins': renderAdmins(); break;
+    case 'students': renderStudents(); break;
+    case 'activities': renderActivities(); break;
+    case 'sections': renderSections(); break;
+    case 'items': renderItems(); break;
+    case 'attendance': renderAttendance(); break;
+    case 'details': renderDetails(); break;
+  }
+}
+
+// ================================
+// لوحة الرئيسية
+// ================================
+function renderDashboard() {
+  const container = document.getElementById('dynamic-content');
+  const students = Object.values(ClubData.students || {});
+  const activities = Object.values(ClubData.activities || {});
+  const admins = Object.values(ClubData.admins || {});
+  const sections = Object.values(ClubData.sections || {});
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>📊 لوحة رئيسية</h3>
+      <div class="quick-stats">
+        <div class="stat-card">
+          <span class="stat-icon">👥</span>
+          <span class="stat-number">${students.length}</span>
+          <span class="stat-label">طلاب</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">🎯</span>
+          <span class="stat-number">${activities.length}</span>
+          <span class="stat-label">نشاطات</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">👔</span>
+          <span class="stat-number">${admins.length}</span>
+          <span class="stat-label">مشرفين</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">📄</span>
+          <span class="stat-number">${sections.length}</span>
+          <span class="stat-label">اقسام</span>
+        </div>
+      </div>
+    </div>
+    
+    <div class="admin-card">
+      <h3>🔗 روابط سريعة</h3>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+        <button class="btn" onclick="switchTab('roles')">🏷️ اضافة رتبة</button>
+        <button class="btn" onclick="switchTab('sections')">📄 اضافة قسم</button>
+        <button class="btn" onclick="switchTab('activities')">🎯 اضافة نشاط</button>
+        <button class="btn" onclick="switchTab('items')">📦 اضافة عنصر</button>
+      </div>
+    </div>
+  `;
+}
+
+// ================================
+// الرتب
+// ================================
+function renderRoles() {
+  const container = document.getElementById('dynamic-content');
+  const roles = Object.values(ClubData.roles || {});
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>🏷️ الرتب</h3>
+      <button class="btn" onclick="openRoleModal()">➕ رتبة جديدة</button>
+      <div style="margin-top: 20px;">
+        ${roles.length === 0 ? '<p style="color: var(--text-muted);">لا توجد رتب</p>' : roles.map(r => `
+          <div class="admin-item">
+            <div class="admin-item-content">
+              <div class="admin-item-title">${r.name}</div>
+              <div class="admin-item-desc">
+                ${r.permissions?.edit ? '✏️ تعديل ' : ''}
+                ${r.permissions?.add ? '➕ اضافة ' : ''}
+                ${r.permissions?.delete ? '🗑️ حذف ' : ''}
+                ${r.permissions?.manage ? '👔 مشرفين ' : ''}
+              </div>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-sm" onclick="editRole('${r.id}')">✏️</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteRole('${r.id}')">🗑️</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function openRoleModal(id = null) {
+  document.getElementById('edit-role-id').value = id || '';
+  document.getElementById('role-name').value = '';
+  document.getElementById('perm-edit').checked = true;
+  document.getElementById('perm-add').checked = true;
+  document.getElementById('perm-delete').checked = false;
+  document.getElementById('perm-manage').checked = false;
+  
+  if (id && ClubData.roles[id]) {
+    const r = ClubData.roles[id];
+    document.getElementById('role-name').value = r.name;
+    document.getElementById('perm-edit').checked = r.permissions?.edit;
+    document.getElementById('perm-add').checked = r.permissions?.add;
+    document.getElementById('perm-delete').checked = r.permissions?.delete;
+    document.getElementById('perm-manage').checked = r.permissions?.manage;
+  }
+  
+  document.getElementById('role-modal').classList.add('open');
+}
+
+function closeRoleModal() {
+  document.getElementById('role-modal').classList.remove('open');
+}
+
+function saveRole() {
+  const id = document.getElementById('edit-role-id').value || 'role_' + generateId();
+  const name = document.getElementById('role-name').value.trim();
+  
+  if (!name) {
+    alert('الرجاء ادخال اسم الرتبة');
+    return;
+  }
+  
+  if (!ClubData.roles) ClubData.roles = {};
+  ClubData.roles[id] = {
+    id,
+    name,
+    permissions: {
+      edit: document.getElementById('perm-edit').checked,
+      add: document.getElementById('perm-add').checked,
+      delete: document.getElementById('perm-delete').checked,
+      manage: document.getElementById('perm-manage').checked
+    }
+  };
+  
+  localStorage.setItem('majd_roles', JSON.stringify(ClubData.roles));
+  closeRoleModal();
+  renderRoles();
+}
+
+function editRole(id) { openRoleModal(id); }
+
+function deleteRole(id) {
+  if (!confirm('هل انت متاكد؟')) return;
+  delete ClubData.roles[id];
+  localStorage.setItem('majd_roles', JSON.stringify(ClubData.roles));
+  renderRoles();
+}
+
+// ================================
+// المشرفين
+// ================================
+function renderAdmins() {
+  const container = document.getElementById('dynamic-content');
+  const admins = Object.values(ClubData.admins || {});
+  const roles = ClubData.roles || {};
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>👔 المشرفين</h3>
+      <button class="btn" onclick="openAdminModal()">➕ مشرف جديد</button>
+      <div style="margin-top: 20px;">
+        ${admins.length === 0 ? '<p style="color: var(--text-muted);">لا يوجد مشرفين</p>' : admins.map(a => `
+          <div class="admin-item">
+            <div class="admin-item-content">
+              <div class="admin-item-title">👤 ${a.name}</div>
+              <div class="admin-item-desc">🏷️ ${roles[a.role]?.name || a.role}</div>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-sm" onclick="editAdmin('${a.id}')">✏️</button>
+              ${a.id !== currentAdmin?.id ? `<button class="btn btn-sm btn-danger" onclick="deleteAdmin('${a.id}')">🗑️</button>` : ''}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function openAdminModal(id = null) {
+  document.getElementById('edit-admin-id').value = id || '';
+  document.getElementById('admin-name').value = '';
+  document.getElementById('admin-pass').value = '';
+  
+  // ملء الرتب
+  const roleSelect = document.getElementById('admin-role');
+  const roles = Object.values(ClubData.roles || {});
+  roleSelect.innerHTML = roles.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+  
+  if (id && ClubData.admins[id]) {
+    const a = ClubData.admins[id];
+    document.getElementById('admin-name').value = a.name;
+    document.getElementById('admin-pass').value = a.password;
+    roleSelect.value = a.role;
+  }
+  
+  document.getElementById('admin-modal').classList.add('open');
+}
+
+function closeAdminModal() {
+  document.getElementById('admin-modal').classList.remove('open');
+}
+
+function saveAdmin() {
+  const id = document.getElementById('edit-admin-id').value || 'admin_' + generateId();
+  const name = document.getElementById('admin-name').value.trim();
+  const password = document.getElementById('admin-pass').value;
+  const role = document.getElementById('admin-role').value;
+  
+  if (!name || !password) {
+    alert('الرجاء ملء جميع الحقول');
+    return;
+  }
+  
+  if (!ClubData.admins) ClubData.admins = {};
+  ClubData.admins[id] = { id, name, password, role };
+  
+  localStorage.setItem('majd_admins', JSON.stringify(ClubData.admins));
+  closeAdminModal();
+  renderAdmins();
+}
+
+function editAdmin(id) { openAdminModal(id); }
+
+function deleteAdmin(id) {
+  if (!confirm('هل انت متاكد؟')) return;
+  delete ClubData.admins[id];
+  localStorage.setItem('majd_admins', JSON.stringify(ClubData.admins));
+  renderAdmins();
+}
+
+// ================================
+// الطلاب
+// ================================
+function renderStudents() {
+  const container = document.getElementById('dynamic-content');
+  const students = Object.values(ClubData.students || {});
+  const honored = ClubData.honoredStudents || {};
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>👥 الطلاب</h3>
+      <p style="color: var(--text-muted); margin-bottom: 15px;">الطلاب المسجلين في الموقع</p>
+      <div style="max-height: 500px; overflow-y: auto;">
+        ${students.length === 0 ? '<p style="color: var(--text-muted);">لا يوجد طلاب</p>' : students.map(s => `
+          <div class="admin-item">
+            <div class="admin-item-content">
+              <div class="admin-item-title">${honored[s.id] ? '⭐' : '👤'} ${s.name}</div>
+              ${honored[s.id] ? `<div class="admin-item-desc">${honored[s.id]}</div>` : ''}
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-sm btn-success" onclick="honorStudent('${s.id}', '${s.name}')">⭐ تكريم</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function honorStudent(id, name) {
+  const title = prompt(`ادخل لقب التكريم لـ ${name}:\nمثال: متميز, فخر النادي, نجم الشهر`);
+  if (title) {
+    if (!ClubData.honoredStudents) ClubData.honoredStudents = {};
+    ClubData.honoredStudents[id] = title;
+    localStorage.setItem('majd_honoredStudents', JSON.stringify(ClubData.honoredStudents));
+    renderStudents();
+  }
+}
+
+// ================================
+// النشاطات
+// ================================
+function renderActivities() {
+  const container = document.getElementById('dynamic-content');
+  const activities = Object.values(ClubData.activities || {});
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>🎯 النشاطات</h3>
+      <button class="btn" onclick="openActivityModal()">➕ نشاط جديد</button>
+      <div style="margin-top: 20px;">
+        ${activities.length === 0 ? '<p style="color: var(--text-muted);">لا يوجد نشاطات</p>' : activities.map(a => `
+          <div class="admin-item">
+            <div class="admin-item-content">
+              <div class="admin-item-title">🎯 ${a.name}</div>
+              <div class="admin-item-desc">${a.description || 'بدون وصف'}</div>
+              <div style="color: var(--accent); font-size: 0.85rem; margin-top: 5px;">
+                الخيارات: ${(a.presenceOptions || []).join(' | ')}
+              </div>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-sm" onclick="editActivity('${a.id}')">✏️</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteActivity('${a.id}')">🗑️</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function openActivityModal(id = null) {
+  document.getElementById('edit-activity-id').value = id || '';
+  document.getElementById('activity-name').value = '';
+  document.getElementById('activity-desc').value = '';
+  document.getElementById('activity-image').value = '';
+  document.getElementById('activity-options').value = 'حاضر\nغير حاضر';
+  
+  if (id && ClubData.activities[id]) {
+    const a = ClubData.activities[id];
+    document.getElementById('activity-name').value = a.name;
+    document.getElementById('activity-desc').value = a.description || '';
+    document.getElementById('activity-image').value = a.image || '';
+    document.getElementById('activity-options').value = (a.presenceOptions || []).join('\n');
+  }
+  
+  document.getElementById('activity-modal').classList.add('open');
+}
+
+function closeActivityModal() {
+  document.getElementById('activity-modal').classList.remove('open');
+}
+
+function saveActivity() {
+  const id = document.getElementById('edit-activity-id').value || 'act_' + generateId();
+  const name = document.getElementById('activity-name').value.trim();
+  const description = document.getElementById('activity-desc').value.trim();
+  const image = document.getElementById('activity-image').value.trim();
+  const options = document.getElementById('activity-options').value.split('\n').filter(x => x.trim());
+  
+  if (!name) {
+    alert('الرجاء ادخال الاسم');
+    return;
+  }
+  
+  if (!ClubData.activities) ClubData.activities = {};
+  ClubData.activities[id] = { id, name, description, image, presenceOptions: options };
+  
+  localStorage.setItem('majd_activities', JSON.stringify(ClubData.activities));
+  ClubData.updateUI();
+  closeActivityModal();
+  renderActivities();
+}
+
+function editActivity(id) { openActivityModal(id); }
+
+function deleteActivity(id) {
+  if (!confirm('هل انت متاكد؟')) return;
+  delete ClubData.activities[id];
+  localStorage.setItem('majd_activities', JSON.stringify(ClubData.activities));
+  ClubData.updateUI();
+  renderActivities();
+}
+
+// ================================
+// الاقسام
+// ================================
+function renderSections() {
+  const container = document.getElementById('dynamic-content');
+  const sections = Object.values(ClubData.sections || {});
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>📄 الاقسام</h3>
+      <p style="color: var(--text-muted); margin-bottom: 15px;">اضف اقسام جديدة تظهر في الموقع</p>
+      <button class="btn" onclick="openSectionModal()">➕ قسم جديد</button>
+      <div style="margin-top: 20px;">
+        ${sections.length === 0 ? '<p style="color: var(--text-muted);">لا يوجد اقسام - اضف اول قسم!</p>' : sections.map(s => `
+          <div class="admin-item">
+            <div class="admin-item-content">
+              <div class="admin-item-title">${s.icon || '📄'} ${s.name}</div>
+              <div class="admin-item-desc">${s.type} - ${s.description || ''}</div>
+            </div>
+            <div class="admin-actions">
+              <button class="btn btn-sm" onclick="editSection('${s.id}')">✏️</button>
+              <button class="btn btn-sm btn-danger" onclick="deleteSection('${s.id}')">🗑️</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function openSectionModal(id = null) {
+  document.getElementById('edit-section-id').value = id || '';
+  document.getElementById('section-name').value = '';
+  document.getElementById('section-icon').value = '📁';
+  document.getElementById('section-desc').value = '';
+  document.getElementById('section-type').value = 'list';
+  
+  if (id && ClubData.sections[id]) {
+    const s = ClubData.sections[id];
+    document.getElementById('section-name').value = s.name;
+    document.getElementById('section-icon').value = s.icon || '📁';
+    document.getElementById('section-desc').value = s.description || '';
+    document.getElementById('section-type').value = s.type || 'list';
+  }
+  
+  document.getElementById('section-modal').classList.add('open');
+}
+
+function closeSectionModal() {
+  document.getElementById('section-modal').classList.remove('open');
+}
+
+function saveSection() {
+  const id = document.getElementById('edit-section-id').value || 'sec_' + generateId();
+  const name = document.getElementById('section-name').value.trim();
+  const icon = document.getElementById('section-icon').value;
+  const description = document.getElementById('section-desc').value.trim();
+  const type = document.getElementById('section-type').value;
+  
+  if (!name) {
+    alert('الرجاء ادخال اسم القسم');
+    return;
+  }
+  
+  if (!ClubData.sections) ClubData.sections = {};
+  ClubData.sections[id] = { id, name, icon, description, type };
+  
+  localStorage.setItem('majd_sections', JSON.stringify(ClubData.sections));
+  ClubData.updateUI();
+  closeSectionModal();
+  renderSections();
+}
+
+function editSection(id) { openSectionModal(id); }
+
+function deleteSection(id) {
+  if (!confirm('هل انت متاكد؟ سيتم حذف كل العناصر في هذا القسم!')) return;
+  delete ClubData.sections[id];
+  // حذف العناصر المرتبطة
+  if (ClubData.sectionItems) {
+    Object.keys(ClubData.sectionItems).forEach(key => {
+      if (key.startsWith(id)) {
+        delete ClubData.sectionItems[key];
+      }
+    });
+    localStorage.setItem('majd_sectionItems', JSON.stringify(ClubData.sectionItems));
+  }
+  localStorage.setItem('majd_sections', JSON.stringify(ClubData.sections));
+  ClubData.updateUI();
+  renderSections();
+}
+
+// ================================
+// العناصر
+// ================================
+function renderItems() {
+  const container = document.getElementById('dynamic-content');
+  const sections = Object.values(ClubData.sections || {});
+  const items = ClubData.sectionItems || {};
+  
+  // تجميع العناصر حسب القسم
+  let sectionsWithItems = sections.map(s => ({
+    ...s,
+    items: Object.values(items).filter(i => i.sectionId === s.id)
+  }));
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>📦 العناصر</h3>
+      <p style="color: var(--text-muted); margin-bottom: 15px;">اضف عناصر لكل قسم</p>
+      
+      ${sections.length === 0 ? '<p style="color: var(--accent);">⚠️ اضف قسم اولاً قبل اضافة عناصر</p>' : sections.map(s => `
+        <div style="margin-bottom: 25px;">
+          <h4 style="color: var(--accent); margin-bottom: 10px;">${s.icon || '📁'} ${s.name}</h4>
+          <button class="btn btn-sm" onclick="openItemModal('${s.id}', '${s.name}')" style="margin-bottom: 10px;">
+            ➕ اضافة عنصر
+          </button>
+          ${(sectionsWithItems.find(x => x.id === s.id)?.items || []).length === 0 
+            ? '<p style="color: var(--text-muted); font-size: 0.9rem;">لا يوجد عناصر</p>'
+            : sectionsWithItems.find(x => x.id === s.id)?.items.map(item => `
+              <div class="admin-item">
+                <div class="admin-item-content">
+                  <div class="admin-item-title">${item.title}</div>
+                  <div class="admin-item-desc">${item.content || ''}</div>
+                </div>
+                <div class="admin-actions">
+                  <button class="btn btn-sm" onclick="editItem('${s.id}', '${item.id}')">✏️</button>
+                  <button class="btn btn-sm btn-danger" onclick="deleteItem('${s.id}', '${item.id}')">🗑️</button>
+                </div>
+              </div>
+            `).join('')}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function openItemModal(sectionId, sectionName, itemId = null) {
+  document.getElementById('item-section').value = sectionId;
+  document.getElementById('edit-item-id').value = itemId || '';
+  document.getElementById('item-title').value = '';
+  document.getElementById('item-content').value = '';
+  document.getElementById('item-image').value = '';
+  document.getElementById('item-modal-title').textContent = `➕ عنصر جديد - ${sectionName}`;
+  
+  if (itemId && ClubData.sectionItems?.[itemId]) {
+    const item = ClubData.sectionItems[itemId];
+    document.getElementById('item-title').value = item.title || '';
+    document.getElementById('item-content').value = item.content || '';
+    document.getElementById('item-image').value = item.image || '';
+  }
+  
+  document.getElementById('item-modal').classList.add('open');
+}
+
+function closeItemModal() {
+  document.getElementById('item-modal').classList.remove('open');
+}
+
+function saveItem() {
+  const sectionId = document.getElementById('item-section').value;
+  const itemId = document.getElementById('edit-item-id').value || 'item_' + generateId();
+  const title = document.getElementById('item-title').value.trim();
+  const content = document.getElementById('item-content').value.trim();
+  const image = document.getElementById('item-image').value.trim();
+  
+  if (!title) {
+    alert('الرجاء ادخال العنوان');
+    return;
+  }
+  
+  if (!ClubData.sectionItems) ClubData.sectionItems = {};
+  ClubData.sectionItems[itemId] = { id: itemId, sectionId, title, content, image };
+  
+  localStorage.setItem('majd_sectionItems', JSON.stringify(ClubData.sectionItems));
+  ClubData.updateUI();
+  closeItemModal();
+  renderItems();
+}
+
+function editItem(sectionId, itemId) { openItemModal(sectionId, '', itemId); }
+
+function deleteItem(sectionId, itemId) {
+  if (!confirm('هل انت متاكد؟')) return;
+  delete ClubData.sectionItems[itemId];
+  localStorage.setItem('majd_sectionItems', JSON.stringify(ClubData.sectionItems));
+  ClubData.updateUI();
+  renderItems();
+}
+
+// ================================
+// الحضور
+// ================================
+function renderAttendance() {
+  const container = document.getElementById('dynamic-content');
+  const activities = Object.values(ClubData.activities || {});
+  
+  const activitySelect = document.getElementById('attendance-activity');
+  const dateInput = document.getElementById('attendance-date');
+  
+  if (!activitySelect || !dateInput) {
+    container.innerHTML = `
+      <div class="admin-card">
+        <h3>✅ الحضور</h3>
+        <div class="form-group">
+          <label>النشاط</label>
+          <select id="attendance-activity">
+            ${activities.map(a => `<option value="${a.id}">${a.name}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>التاريخ</label>
+          <input type="date" id="attendance-date" value="${new Date().toISOString().split('T')[0]}" onchange="renderAttendanceHistory()">
+        </div>
+        <div id="attendance-list"></div>
+      </div>
+    `;
+  }
+  
+  renderAttendanceHistory();
+}
+
+function renderAttendanceHistory() {
+  const activityId = document.getElementById('attendance-activity')?.value;
+  const date = document.getElementById('attendance-date')?.value;
+  const container = document.getElementById('attendance-list');
+  
+  if (!container || !activityId || !date) return;
+  
+  const dayAttendance = ClubData.attendance[activityId]?.[date] || {};
+  const students = Object.values(dayAttendance);
+  
+  const present = students.filter(s => s.status === 'حاضر').length;
+  const absent = students.filter(s => s.status !== 'حاضر').length;
+  
+  container.innerHTML = `
+    <div style="margin-bottom: 20px;">
+      <span style="color: var(--success);">✅ حاضر: ${present}</span> | 
+      <span style="color: var(--danger);">❌ غير حاضر: ${absent}</span>
+    </div>
+    ${students.length === 0 ? '<p style="color: var(--text-muted);">لا يوجد حضور في هذا التاريخ</p>' : students.map(s => `
+      <div class="admin-item">
+        <div class="admin-item-content">
+          <div class="admin-item-title">👤 ${s.name}</div>
+        </div>
+        <span style="padding: 5px 15px; border-radius: 15px; background: ${s.status === 'حاضر' ? 'var(--success)' : 'var(--danger)'}; color: #fff;">
+          ${s.status}
+        </span>
+      </div>
+    `).join('')}
+  `;
+}
+
+// ================================
+// التفاصيل
+// ================================
+function renderDetails() {
+  const container = document.getElementById('dynamic-content');
+  const details = ClubData.details || {};
+  
+  container.innerHTML = `
+    <div class="admin-card">
+      <h3>ℹ️ تفاصيل النادي</h3>
+      <div class="form-group">
+        <label>🎯 الرؤية</label>
+        <textarea id="details-vision">${details.vision || ''}</textarea>
+      </div>
+      <div class="form-group">
+        <label>📋 الرسالة</label>
+        <textarea id="details-mission">${details.mission || ''}</textarea>
+      </div>
+      <div class="form-group">
+        <label>🎯 الاهداف (سطر بكل هدف)</label>
+        <textarea id="details-goals" rows="5">${(details.goals || []).join('\n')}</textarea>
+      </div>
+      <div class="form-group">
+        <label>📞 معلومات التواصل</label>
+        <textarea id="details-contact">${details.contact || ''}</textarea>
+      </div>
+      <button class="btn" onclick="saveDetails()">💾 حفظ</button>
+    </div>
+  `;
+}
+
+function closeDetailsModal() {
+  document.getElementById('details-modal').classList.remove('open');
+}
+
+function saveDetails() {
+  const details = {
+    vision: document.getElementById('details-vision').value,
+    mission: document.getElementById('details-mission').value,
+    goals: document.getElementById('details-goals').value.split('\n').filter(x => x.trim()),
+    contact: document.getElementById('details-contact').value
+  };
+  
+  ClubData.details = details;
+  localStorage.setItem('majd_details', JSON.stringify(details));
+  ClubData.updateUI();
+  alert('تم الحفظ بنجاح!');
+}
+
+// ================================
+// تشغيل
+// ================================
+window.addEventListener('DOMContentLoaded', () => {
+  // تحميل البيانات الاضافية
+  let roles = localStorage.getItem('majd_roles');
+  if (!roles) {
+    // الرتب الافتراضية
+    ClubData.roles = {
+      'super': { id: 'super', name: 'مشرف رئيسي', permissions: { edit: true, add: true, delete: true, manage: true } },
+      'admin': { id: 'admin', name: 'مشرف', permissions: { edit: true, add: true, delete: true, manage: false } },
+      'supervisor': { id: 'supervisor', name: 'مشرف عادي', permissions: { edit: true, add: false, delete: false, manage: false } }
+    };
+    localStorage.setItem('majd_roles', JSON.stringify(ClubData.roles));
+  } else {
+    ClubData.roles = JSON.parse(roles);
+  }
+  
+  let admins = localStorage.getItem('majd_admins');
+  if (!admins) {
+    ClubData.admins = {
+      'admin_main': { id: 'admin_main', name: 'المشرف الرئيسي', password: 'تاريخنا مجد', role: 'super' }
+    };
+    localStorage.setItem('majd_admins', JSON.stringify(ClubData.admins));
+  } else {
+    ClubData.admins = JSON.parse(admins);
+  }
+  
+  let sections = localStorage.getItem('majd_sections');
+  if (sections) ClubData.sections = JSON.parse(sections);
+  
+  let sectionItems = localStorage.getItem('majd_sectionItems');
+  if (sectionItems) ClubData.sectionItems = JSON.parse(sectionItems);
+  
+  let honored = localStorage.getItem('majd_honoredStudents');
+  if (honored) ClubData.honoredStudents = JSON.parse(honored);
+  
+  checkAuth();
+});
